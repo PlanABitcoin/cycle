@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mining-Weighted Bitcoin Price | The Cycle of Bitcoin</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #0e1119; color: #ecedf1; font-family: Arial, sans-serif; font-size: 16px; }
+    main { max-width: 1600px; margin: auto; padding: 28px clamp(16px, 3vw, 48px) 54px; }
+    a { color: #f5b938; text-decoration: none; } a:hover { text-decoration: underline; }
+    .back { display: inline-block; margin-bottom: 22px; }
+    .eyebrow { color: #f5b938; text-transform: uppercase; letter-spacing: .15em; font-weight: bold; font-size: 13px; }
+    h1 { font-size: clamp(28px, 4vw, 42px); margin: 10px 0; }
+    .subtitle { color: #b8c0cf; max-width: 850px; line-height: 1.55; margin: 0 0 24px; }
+    .cards { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+    .card { background: #191e29; border: 1px solid #303745; border-radius: 8px; padding: 15px 20px; min-width: 195px; }
+    .card span { display: block; color: #aab4c4; font-size: 13px; margin-bottom: 7px; }
+    .card strong { font-size: 23px; color: #fff; }
+    .panel { background: #07090e; border: 1px solid #303745; border-radius: 8px; padding: 14px; }
+    #chart { width: 100%; height: min(70vh, 720px); min-height: 480px; }
+    .details { max-width: 1050px; margin-top: 32px; line-height: 1.6; color: #cbd2dd; }
+    .details h2 { color: #fff; font-size: 22px; } .details strong { color: #f0f2f5; }
+    .formula { background: #191e29; border-left: 3px solid #f5b938; padding: 14px 18px; color: #fff; overflow-wrap: anywhere; }
+    .details li { margin: 8px 0; } .footnote { color: #aab4c4; font-size: 14px; }
+    @media(max-width: 600px) { main { padding: 20px 14px 40px; } .cards { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); } .card { min-width: 0; padding: 12px; } .card strong { font-size: 18px; } #chart { height: 540px; } }
+  </style>
+</head>
+<body>
+<main>
+  <a class="back" href="../index.html">&#8592; Main page</a>
+  <div class="eyebrow">The Cycle of Bitcoin · On-chain model</div>
+  <h1>Mining-Weighted Bitcoin Price</h1>
+  <p class="subtitle">An estimate of the average market price when bitcoin was mined, weighted by scheduled issuance. Compare it with the market price across Bitcoin's history.</p>
+  <div class="cards">
+    <div class="card"><span>Bitcoin price</span><strong id="spot">—</strong></div>
+    <div class="card"><span>Mining-weighted price</span><strong id="estimate">—</strong></div>
+    <div class="card"><span>Price / estimate</span><strong id="ratio">—</strong></div>
+    <div class="card"><span>Data through</span><strong id="date">—</strong></div>
+  </div>
+  <div class="panel"><div id="chart" role="img" aria-label="Interactive chart comparing Bitcoin market price with mining-weighted price and their ratio"></div><noscript>This chart requires JavaScript.</noscript></div>
+  <section class="details">
+    <h2>How to read this chart</h2>
+    <p>The colored points show Bitcoin's daily market price; the gold line shows the estimated mining-weighted price. The lower panel shows the market price divided by that estimate. The horizontal red line marks a ratio of one. Point colors represent days until the next halving; the next halving date is an estimate.</p>
+    <div class="formula">Mining-weighted price = cumulative sum of (newly issued BTC × daily BTC price) ÷ cumulative scheduled BTC issuance</div>
+    <h2>Method and limitations</h2>
+    <p><strong>This is not Bitcoin's on-chain realized price or MVRV.</strong> Actual realized price values each current unspent output at its last on-chain movement price. This model assumes every coin retains its mining-time price even after it moves; its ratio can therefore differ substantially from MVRV.</p>
+    <ul>
+      <li>New issuance is calculated from the change in daily block height, applying the 210,000-block halving schedule. Scheduled issuance may differ from the amount actually claimed. All blocks between observations are assigned the price of the later observation.</li>
+      <li>Block observations start on <span id="first-height"></span>. Earlier scheduled issuance is included at a zero price, as is issuance before the first positive price observation on <span id="first-price"></span>. This is an assumption, not a historical market price.</li>
+      <li>For missing daily prices after trading begins, the latest available price is carried forward. The current calculation carries forward <span id="filled"></span> block observations. The series ends at the last date for which both block and price data are available.</li>
+      <li>Data: local daily block-height observations and Blockchain.com price cache, with the project's Coinbase fallback. Prices and observations are daily, not individual block timestamps.</li>
+    </ul>
+    <p class="footnote">Educational information only; not financial advice. Both vertical axes use logarithmic scales. Use the controls above the chart to zoom or return to the full history.</p>
+  </section>
+</main>
+<script>
+const dataset = __DATA__;
+const points = dataset.points;
+const last = points[points.length - 1];
+const usd = v => '$' + v.toLocaleString('en-US', {maximumFractionDigits: 2});
+document.getElementById('spot').textContent = usd(last[1]);
+document.getElementById('estimate').textContent = usd(last[2]);
+document.getElementById('ratio').textContent = last[3].toFixed(2) + '×';
+document.getElementById('date').textContent = last[0];
+document.getElementById('first-height').textContent = dataset.first_height_date;
+document.getElementById('first-price').textContent = dataset.first_price;
+document.getElementById('filled').textContent = dataset.filled_days.toLocaleString();
+const dates = points.map(p => p[0]);
+const market = points.map(p => p[1]);
+const estimate = points.map(p => p[2]);
+const ratios = points.map(p => p[3]);
+const traces = [
+  {x: dates, y: market, type: 'scattergl', mode: 'markers', name: 'Bitcoin price', marker: {size: 3.5, color: points.map(p => p[4]), cmin: 0, cmax: 1500, colorscale: [[0,'#2563eb'],[0.2,'#00bdad'],[0.4,'#63e000'],[0.65,'#f6e800'],[0.85,'#ff8500'],[1,'#f0322c']], colorbar: {title: {text: 'Days to halving', side: 'right'}, tickfont: {color: '#d2d8e3'}, len: 0.7}}, hovertemplate: '%{x}<br>Bitcoin: $%{y:,.2f}<extra></extra>'},
+  {x: dates, y: estimate, type: 'scatter', mode: 'lines', name: 'Mining-weighted price', line: {color: '#f7b900', width: 2}, hovertemplate: '%{x}<br>Mining-weighted: $%{y:,.2f}<extra></extra>'},
+  {x: dates, y: ratios, type: 'scatter', mode: 'lines', name: 'Price / estimate', yaxis: 'y2', line: {color: '#b1b8c6', width: 1.3}, hovertemplate: '%{x}<br>Price / estimate: %{y:.2f}×<extra></extra>'}
+];
+const layout = {paper_bgcolor: '#07090e', plot_bgcolor: '#07090e', font: {family: 'Arial, sans-serif', color: '#d5dbe5', size: 12}, margin: {l: 85, r: 80, t: 65, b: 60}, hovermode: 'x unified', legend: {orientation: 'h', x: 0, y: 1.12}, xaxis: {type: 'date', gridcolor: '#272d37', showline: true, linecolor: '#656e7c', rangeselector: {buttons: [{count: 1, label: '1Y', step: 'year', stepmode: 'backward'}, {count: 4, label: '4Y', step: 'year', stepmode: 'backward'}, {label: 'All', step: 'all'}], bgcolor: '#242c39', activecolor: '#a36c00', font: {color: '#fff'}}}, yaxis: {type: 'log', domain: [0.3, 1], title: 'USD · log scale', gridcolor: '#272d37', tickprefix: '$', automargin: true}, yaxis2: {type: 'log', domain: [0, 0.20], title: 'Price / estimate', gridcolor: '#272d37', automargin: true}, shapes: [{type: 'line', xref: 'paper', x0: 0, x1: 1, yref: 'y2', y0: 1, y1: 1, line: {color: '#d83b41', width: 1}}]};
+if (window.Plotly) Plotly.newPlot('chart', traces, layout, {responsive: true, displaylogo: false});
+else document.getElementById('chart').textContent = 'The chart library could not load. Please check your internet connection and refresh.';
+</script>
+</body>
+</html>
